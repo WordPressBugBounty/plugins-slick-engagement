@@ -7,7 +7,7 @@ License URI: https://www.gnu.org/licenses/gpl-3.0.html
 Requires at least: 5.0
 Requires PHP: 7.4.0
 Tested up to: 6.8.2
-Stable tag: 3.0.2
+Stable tag: 3.0.4
 
 Use Slickstream to upgrade your site search. Get beautiful as-you-type search, relevant content recommendations, user favorites and more!
 
@@ -155,3 +155,10 @@ You can report security bugs through the Patchstack Vulnerability Disclosure Pro
 
 = 3.0.2 =
 - Fixed layout shift when a page cache serves the same page to phones and desktops: phones no longer reserve space for desktop-only widgets, and desktops keep theirs
+
+= 3.0.3 =
+- Fixed pages failing to load when a post's category still points to a deleted parent category
+- Fixed invalid category meta tags on posts whose category has a parent; parent categories are listed in the post's own category tag again
+
+= 3.0.4 =
+- Updated the embed code to the latest Slickstream client

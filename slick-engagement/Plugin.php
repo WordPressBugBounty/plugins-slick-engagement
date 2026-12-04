@@ -14,7 +14,7 @@ require_once PLUGIN_DIR_PATH(__FILE__) . 'Utils.php';
 
 class SlickEngagement_Plugin extends OptionsManager
 {
-    private const PLUGIN_VERSION = '3.0.2';
+    private const PLUGIN_VERSION = '3.0.4';
     private const DEFAULT_APP_SERVER = 'app.slickstream.com';
     private const CDN_SERVER = 'c.slickstream.com';
     private string $scriptClass = 'slickstream-script';
@@ -22,7 +22,7 @@ class SlickEngagement_Plugin extends OptionsManager
     private string $siteCode;
     private Utils $utils;
     private const CLIENT_CODE_BRANCH = 'main';
-    private const CLIENT_VERSION = '2.15.3'; // Selects the CDN build of embed-code.js only; the embedded cls-inject carries its own version in PageBootData.php
+    private const CLIENT_VERSION = '3.1.25'; // Selects the CDN build of embed-code.js only; the embedded cls-inject carries its own version in PageBootData.php
     public function __construct()
     {
         parent::__construct();
@@ -185,8 +185,9 @@ class SlickEngagement_Plugin extends OptionsManager
         $ldJsonCategoryElements = [];
         foreach ($categories as $category) {
             if (isset($category->slug) && $category->slug !== 'uncategorized') {
-                $this->addMeta('slick:category', $category->slug . ':' . $this->utils->removeSemicolons($category->name));
-                $ldJsonCategoryElements[] = $this->buildCategoryElement($category);
+                $categoryElement = $this->buildCategoryElement($category);
+                $this->addMeta('slick:category', $this->buildCategoryMetaContent($categoryElement));
+                $ldJsonCategoryElements[] = $categoryElement;
             }
         }
 
@@ -204,13 +205,13 @@ class SlickEngagement_Plugin extends OptionsManager
         while ($parentCatId && count($used) < 8 && !in_array($parentCatId, $used)) {
             $parentCat = get_category($parentCatId);
 
-            if ($parentCat instanceof \WPError || $parentCat === null) {
-                continue;
+            // A category can point to a parent that no longer exists (seen on a live site: imports and direct
+            // database edits skip core's reassignment), so a missing parent ends the chain
+            if (!is_object($parentCat) || is_wp_error($parentCat)) {
+                break;
             }
 
-            if (is_object($parentCat) && isset($parentCat->slug) && $parentCat->slug !== 'uncategorized') {
-                $parentCat = (object) $parentCat; //To placate WPError warnings
-                $this->addMeta(';', $parentCat->slug . ':' . $this->utils->removeSemicolons($parentCat->name));
+            if (isset($parentCat->slug) && $parentCat->slug !== 'uncategorized') {
                 $ldJsonParents[] = (object)[
                     '@type' => 'CategoryParent',
                     '@id' => $parentCat->cat_ID,
@@ -219,12 +220,7 @@ class SlickEngagement_Plugin extends OptionsManager
                 ];
             }
             $used[] = $parentCatId;
-
-            if (!is_wp_error($parentCat)) {
-                $parentCatId = $parentCat->category_parent;
-            } else {
-                continue;
-            }
+            $parentCatId = $parentCat->category_parent;
         }
 
         return (object)[
@@ -234,6 +230,16 @@ class SlickEngagement_Plugin extends OptionsManager
             'name' => $this->utils->removeSemicolons($category->name),
             'parents' => $ldJsonParents
         ];
+    }
+
+    // The app server reads one slick:category tag per category: "slug:Name;parentSlug:Parent Name;..."
+    private function buildCategoryMetaContent(object $categoryElement): string
+    {
+        $parts = [$categoryElement->slug . ':' . $categoryElement->name];
+        foreach ($categoryElement->parents as $parent) {
+            $parts[] = $parent->slug . ':' . $parent->name;
+        }
+        return implode(';', $parts);
     }
 
     private function handleTags($post, &$ldJsonPost): void
